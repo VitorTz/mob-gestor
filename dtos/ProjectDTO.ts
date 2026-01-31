@@ -68,3 +68,15 @@ export interface Budget {
   totalValue: number;
   netProfit: number;
 }
+
+
+export interface ProjectScheduleDTO {
+  clientName: string
+  projectTitle: string
+  id: number
+  projectId: number
+  type: string
+  scheduledAt: string
+  notes: string
+  completed: number
+}

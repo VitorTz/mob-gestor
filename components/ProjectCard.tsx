@@ -3,6 +3,7 @@ import { Colors } from "@/constants/Colors";
 import { Typography } from "@/constants/typography";
 import { ProjectResponseDTO } from "@/dtos/ProjectDTO";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import ConfirmModal from "./ConfirmModal";
@@ -11,6 +12,7 @@ interface ProjectCardProps {
   item: ProjectResponseDTO;
   onEdit: (item: ProjectResponseDTO) => any;
   onDelete: (item: ProjectResponseDTO) => any;
+  showClientName?: boolean;
 }
 
 const getStatusInfo = (status: string) => {
@@ -18,7 +20,12 @@ const getStatusInfo = (status: string) => {
   return m[status] || m.budget;
 };
 
-const ProjectCard = ({ item, onEdit, onDelete }: ProjectCardProps) => {
+const ProjectCard = ({
+  item,
+  onEdit,
+  onDelete,
+  showClientName,
+}: ProjectCardProps) => {
   const status = getStatusInfo(item.status);
 
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -28,11 +35,41 @@ const ProjectCard = ({ item, onEdit, onDelete }: ProjectCardProps) => {
     onDelete(item);
   };
 
+  const handleClientPress = () => {
+    if (item.clientId) {
+      router.push({
+        pathname: "/(pages)/ClientDetailsPage",
+        params: { id: item.clientId },
+      });
+    }
+  };
+
   return (
     <View style={styles.projectCard}>
       <View style={styles.mainContent}>
         {/* Coluna de Informações */}
         <View style={styles.leftColumn}>
+          {showClientName && item.clientName && (
+            <Pressable
+              onPress={handleClientPress}
+              style={styles.clientRow}
+              hitSlop={10} // Aumenta a área de toque para facilitar o clique
+            >
+              <Ionicons
+                name="person-circle-outline"
+                size={14}
+                color={Colors.primary}
+              />
+              <Text style={styles.clientName}>
+                {item.clientName.toUpperCase()}
+              </Text>
+              <Ionicons
+                name="chevron-forward"
+                size={16}
+                color={Colors.primary}
+              />
+            </Pressable>
+          )}
           <Text style={styles.projectTitle} numberOfLines={1}>
             {item.title}
           </Text>
@@ -155,6 +192,7 @@ const styles = StyleSheet.create({
     ...Typography.semibold,
     fontSize: 17,
     color: Colors.text,
+    marginBottom: 2,
   },
   descriptionSnippet: {
     ...Typography.regular,
@@ -190,5 +228,17 @@ const styles = StyleSheet.create({
     ...Typography.regular,
     fontSize: 12,
     color: "#6B7280",
+  },
+  clientRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginBottom: 4,
+  },
+  clientName: {
+    ...Typography.semibold,
+    fontSize: 11,
+    color: Colors.primary,
+    letterSpacing: 0.5,
   },
 });

@@ -1,8 +1,13 @@
+import ConfirmModal from "@/components/ConfirmModal";
 import PageActivityIndicator from "@/components/PageActivityIndicator";
 import { Colors } from "@/constants/Colors";
 import { Typography } from "@/constants/typography";
-import { ScheduleResponseDTO } from "@/dtos/ScheduleDTO";
-import { dbGetSchedules, dbUpdateSchedule } from "@/lib/database";
+import { ProjectScheduleDTO } from "@/dtos/ProjectDTO";
+import {
+  dbDeleteSchedule,
+  dbGetAllSchedules,
+  dbUpdateScheduleStatus
+} from "@/lib/database";
 import { AppStyle } from "@/styles/AppStyle";
 import { Ionicons } from "@expo/vector-icons";
 import { useSQLiteContext } from "expo-sqlite";
@@ -14,7 +19,14 @@ import Toast from "react-native-toast-message";
 const SchedulePage = () => {
   const db = useSQLiteContext();
   const [loading, setLoading] = useState(true);
-  const [schedules, setSchedules] = useState<ScheduleResponseDTO[]>([]);
+  const [schedules, setSchedules] = useState<ProjectScheduleDTO[]>([]);
+  const [deleteModal, setDeleteModal] = useState<{
+    visible: boolean;
+    id: number | null;
+  }>({
+    visible: false,
+    id: null,
+  });
 
   useEffect(() => {
     loadSchedules();
@@ -22,8 +34,16 @@ const SchedulePage = () => {
 
   const loadSchedules = async () => {
     try {
-      const data = await dbGetSchedules(db);
-      setSchedules(data);
+      const data = await dbGetAllSchedules(db);
+      const sortedData = data.sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed - b.completed;
+        return (
+          parseScheduleDate(a.scheduledAt).getTime() -
+          parseScheduleDate(b.scheduledAt).getTime()
+        );
+      });
+
+      setSchedules(sortedData);
     } catch (error) {
       Toast.show({ text1: "Erro ao carregar agenda", type: "error" });
     } finally {
@@ -31,10 +51,22 @@ const SchedulePage = () => {
     }
   };
 
-  const toggleComplete = async (item: ScheduleResponseDTO) => {
+  const handleDelete = async () => {
+    if (!deleteModal.id) return;
+    try {
+      await dbDeleteSchedule(db, deleteModal.id);
+      setSchedules((prev) => prev.filter((s) => s.id !== deleteModal.id));
+      setDeleteModal({ visible: false, id: null });
+      Toast.show({ text1: "Agendamento removido", type: "info" });
+    } catch (e) {
+      Toast.show({ text1: "Erro ao excluir", type: "error" });
+    }
+  };
+
+  const toggleComplete = async (item: ProjectScheduleDTO) => {
     const newStatus = item.completed === 1 ? 0 : 1;
     try {
-      await dbUpdateSchedule(db, { id: item.id, completed: newStatus });
+      await dbUpdateScheduleStatus(db, item.id, newStatus);
       setSchedules((prev) =>
         prev.map((s) =>
           s.id === item.id ? { ...s, completed: newStatus } : s,
@@ -49,65 +81,102 @@ const SchedulePage = () => {
     }
   };
 
-  const renderScheduleItem = ({ item }: { item: ScheduleResponseDTO }) => {
-    const date = new Date(item.scheduledAt);
+  const parseScheduleDate = (dateStr: string) => {
+    try {
+      // dateStr vem como "04/02/2026, 15:30"
+      const [datePart, timePart] = dateStr.split(", ");
+      const [day, month, year] = datePart.split("/").map(Number);
+      const [hours, minutes] = timePart.split(":").map(Number);
+
+      // Mês no JS começa em 0 (Janeiro = 0, Fevereiro = 1...)
+      return new Date(year, month - 1, day, hours, minutes);
+    } catch (e) {
+      return new Date(); // Fallback para hoje caso a string esteja corrompida
+    }
+  };
+
+  const renderScheduleItem = ({ item }: { item: ProjectScheduleDTO }) => {
+    const dateObj = parseScheduleDate(item.scheduledAt);
+
+    const dayMonth = dateObj.toLocaleDateString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+    });
+    const hourMin = dateObj.toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
     const isMeasurement = item.type === "measurement";
 
     return (
       <View style={[styles.card, item.completed === 1 && styles.cardCompleted]}>
+        {/* LADO ESQUERDO: DATA E HORA */}
         <View style={styles.timeContainer}>
-          <Text style={styles.timeText}>
-            {date.toLocaleTimeString("pt-BR", {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </Text>
+          <Text style={styles.dateLabel}>{dayMonth}</Text>
+          <Text style={styles.timeText}>{hourMin}</Text>
           <View
             style={[
               styles.typeBadge,
               { backgroundColor: isMeasurement ? "#E0F2FE" : "#FEF3C7" },
             ]}
           >
-            <Ionicons
-              name={
-                isMeasurement ? "ruler-outline" : ("construct-outline" as any)
-              }
-              size={14}
-              color={isMeasurement ? "#0369A1" : "#B45309"}
-            />
             <Text
               style={[
                 styles.typeText,
                 { color: isMeasurement ? "#0369A1" : "#B45309" },
               ]}
             >
-              {isMeasurement ? "MEDIÇÃO" : "MONTAGEM"}
+              {isMeasurement ? "MEDIR" : "MONTAR"}
             </Text>
           </View>
         </View>
 
+        {/* CENTRO: INFOS */}
         <View style={styles.infoContainer}>
           <Text
             style={[
               styles.projectTitle,
               item.completed === 1 && styles.textStrike,
             ]}
+            numberOfLines={1}
           >
             {item.projectTitle}
           </Text>
           <Text style={styles.clientName}>👤 {item.clientName}</Text>
           {item.notes ? (
-            <Text style={styles.notes}>📝 {item.notes}</Text>
+            <Text style={styles.notes} numberOfLines={2}>
+              {item.notes}
+            </Text>
           ) : null}
         </View>
 
-        <Pressable onPress={() => toggleComplete(item)} style={styles.checkBtn}>
-          <Ionicons
-            name={item.completed === 1 ? "checkmark-circle" : "ellipse-outline"}
-            size={28}
-            color={item.completed === 1 ? "#22C55E" : "#D1D5DB"}
-          />
-        </Pressable>
+        {/* LADO DIREITO: AÇÕES */}
+        <View style={styles.actionColumn}>
+          <Pressable
+            onPress={() => toggleComplete(item)}
+            style={styles.actionBtn}
+          >
+            <Ionicons
+              name={
+                item.completed === 1 ? "checkmark-circle" : "ellipse-outline"
+              }
+              size={28}
+              color={item.completed === 1 ? "#22C55E" : "#D1D5DB"}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => setDeleteModal({ visible: true, id: item.id })}
+            style={styles.actionBtn}
+          >
+            <Ionicons
+              name="trash-outline"
+              size={20}
+              color="#EF4444"
+              opacity={0.5}
+            />
+          </Pressable>
+        </View>
       </View>
     );
   };
@@ -134,6 +203,15 @@ const SchedulePage = () => {
             </Text>
           </View>
         }
+      />
+
+      <ConfirmModal
+        visible={deleteModal.visible}
+        title="Remover Visita"
+        message="Deseja realmente excluir este agendamento da agenda?"
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteModal({ visible: false, id: null })}
+        isDestructive
       />
     </SafeAreaView>
   );
@@ -193,6 +271,20 @@ const styles = StyleSheet.create({
     color: "#9CA3AF",
     marginTop: 16,
     textAlign: "center",
+  },
+  dateLabel: {
+    ...Typography.semibold,
+    fontSize: 12,
+    color: Colors.primary,
+    marginBottom: 2,
+  },
+  actionColumn: {
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingLeft: 10,
+  },
+  actionBtn: {
+    padding: 5,
   },
 });
 

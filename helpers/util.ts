@@ -1,6 +1,9 @@
 import { ToastMessages } from '@/constants/Messages';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import * as Clipboard from 'expo-clipboard';
+import { getContentUriAsync } from "expo-file-system/legacy";
+import * as IntentLauncher from "expo-intent-launcher";
+import * as Sharing from "expo-sharing"; // Certifique-se de ter instalado: npx expo install expo-sharing
 import { Alert, Dimensions, Image, Linking, PermissionsAndroid, Platform } from "react-native";
 import DeviceInfo from 'react-native-device-info';
 import RNFS from 'react-native-fs';
@@ -441,3 +444,30 @@ export function handleEmail(email?: string) {
     Linking.openURL(`mailto:${email}`);
   }
 };
+
+
+export async function handleOpenPdf(path: string) {
+    try {
+      if (Platform.OS === "android") {
+        // 1. Gera a URI de conteúdo usando o módulo de legado que permite acesso externo
+        const contentUri = await getContentUriAsync(path);
+
+        // 2. Dispara a Intent para o visualizador de PDF
+        await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
+          data: contentUri,
+          flags: 1, // FLAG_GRANT_READ_URI_PERMISSION
+          type: "application/pdf",
+        });
+      } else {
+        // No iOS, o Quick Look (via Sharing) continua sendo o padrão
+        await Sharing.shareAsync(path, { UTI: "com.adobe.pdf" });
+      }
+    } catch (error) {
+      console.error(error);
+      Toast.show({
+        text1: "Erro ao abrir o PDF",
+        text2: "Verifique se você tem um leitor de PDF instalado.",
+        type: "error",
+      });
+    }
+  };

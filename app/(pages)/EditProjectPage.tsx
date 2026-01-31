@@ -1,5 +1,7 @@
 import CostCompositionPanel from "@/components/project/CostCompositionPanel";
+import ProjectAttachments from "@/components/project/ProjectAttachments";
 import ProjectItem from "@/components/project/ProjectItem";
+import ScheduleItem from "@/components/ScheduleItem";
 import { AppConstants } from "@/constants/AppConstants";
 import { Colors } from "@/constants/Colors";
 import { Typography } from "@/constants/typography";
@@ -12,15 +14,19 @@ import {
 import {
   dbCreateAttachment,
   dbCreateProjectItem,
+  dbCreateSchedule,
   dbDeleteAttachment,
   dbDeleteProjectItem,
+  dbDeleteSchedule,
   dbGetAttachments,
   dbGetProjectDTOUpdateById,
   dbGetProjectItems,
+  dbGetSchedules,
   dbUpdateProject,
   dbUpdateProjectDeadline,
   dbUpdateProjectItem,
   dbUpdateProjectStatus,
+  dbUpdateScheduleStatus,
 } from "@/lib/database";
 import { AppStyle } from "@/styles/AppStyle";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -36,6 +42,8 @@ import { useSQLiteContext } from "expo-sqlite";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Dimensions,
+  FlatList,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -51,6 +59,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 const EditProjectPage = () => {
   const { id } = useLocalSearchParams();
@@ -68,6 +78,75 @@ const EditProjectPage = () => {
     totalValue: 0,
   });
 
+  const [schedules, setSchedules] = useState([]);
+  const [isScheduleModalVisible, setScheduleModalVisible] = useState(false);
+  const [newSchedule, setNewSchedule] = useState({
+    type: "measurement",
+    date: "",
+    notes: "",
+  });
+  const [showDateStep, setShowDateStep] = useState(false);
+  const [showTimeStep, setShowTimeStep] = useState(false);
+  const [tempDate, setTempDate] = useState(new Date());
+
+  const loadSchedules = async () => {
+    const data = await dbGetSchedules(db, Number(id));
+    setSchedules(data as any);
+  };
+
+  const handleCreateSchedule = async () => {
+    if (!newSchedule.date) return Toast.show({ text1: "Selecione a data" });
+    await dbCreateSchedule(db, {
+      projectId: Number(id),
+      type: newSchedule.type,
+      scheduledAt: newSchedule.date,
+      notes: newSchedule.notes,
+    });
+    setScheduleModalVisible(false);
+    loadSchedules();
+  };
+
+  const closeScheduleModal = () => {
+    Keyboard.dismiss(); // 1. Tira o foco de qualquer input
+    setTimeout(() => {
+      // 2. Dá um tempo minúsculo para o teclado iniciar o fechamento
+      setScheduleModalVisible(false);
+    }, 50);
+  };
+
+  const onScheduleDateChange = (event: any, selectedDate?: Date) => {
+    setShowDateStep(false);
+    if (selectedDate) {
+      setTempDate(selectedDate);
+      // Após escolher a data, abre automaticamente o relógio
+      setShowTimeStep(true);
+    }
+  };
+
+  const onScheduleTimeChange = (event: any, selectedTime?: Date) => {
+    setShowTimeStep(false);
+    if (selectedTime) {
+      const finalDate = new Date(tempDate);
+      finalDate.setHours(selectedTime.getHours());
+      finalDate.setMinutes(selectedTime.getMinutes());
+      setTempDate(finalDate);
+
+      // Formata para exibição no botão (Ex: 31/01/2026 14:30)
+      const formatted = finalDate.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      setNewSchedule({
+        ...newSchedule,
+        date: formatted,
+        rawDate: finalDate.toISOString(),
+      } as any);
+    }
+  };
+
   const [attachments, setAttachments] = useState<
     { id: number; path: string; type: string }[]
   >([]);
@@ -80,8 +159,13 @@ const EditProjectPage = () => {
   });
 
   const [itemsList, setItemsList] = useState<ProjectItemDTO[]>([]);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number>(0);
   const [isImageModalVisible, setImageModalVisible] = useState(false);
+
+  const openImage = (index: number) => {
+    setViewerIndex(index);
+    setImageModalVisible(true);
+  };
 
   const images = attachments.filter((a) => a.type === "image");
   const pdfs = attachments
@@ -103,6 +187,7 @@ const EditProjectPage = () => {
     if (data) {
       const items = await dbGetProjectItems(db, data.id);
       await loadAttachments();
+      await loadSchedules();
       setForm(data);
       setItemsList(items);
     } else {
@@ -110,11 +195,6 @@ const EditProjectPage = () => {
       router.back();
     }
     setLoading(false);
-  };
-
-  const openImage = (path: string) => {
-    setSelectedImage(path);
-    setImageModalVisible(true);
   };
 
   const loadAttachments = async () => {
@@ -517,64 +597,205 @@ const EditProjectPage = () => {
 
           <View style={styles.divider} />
 
+          <ProjectAttachments
+            images={images}
+            pdfs={pdfs}
+            openImage={openImage}
+            pickDocument={pickDocument}
+            pickImage={pickImage}
+            handleDeleteAttachment={handleDeleteAttachment}
+          />
+
+          <View style={{ height: 20 }} />
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Anexos</Text>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <Pressable onPress={pickImage} style={styles.attachBtnIcon}>
-                <Ionicons
-                  name="image-outline"
-                  size={20}
-                  color={Colors.primary}
-                />
-              </Pressable>
-              <Pressable onPress={pickDocument} style={styles.attachBtnIcon}>
-                <Ionicons
-                  name="document-attach-outline"
-                  size={20}
-                  color={Colors.primary}
-                />
-              </Pressable>
-            </View>
+            <Text style={styles.sectionTitle}>Agenda de Visitas</Text>
+            <Pressable
+              style={styles.addBtnSmall}
+              onPress={() => setScheduleModalVisible(true)}
+            >
+              <Ionicons name="calendar" size={20} color="#FFF" />
+            </Pressable>
           </View>
-          {/* Galeria de Imagens */}
-          {images.length > 0 && (
-            <View style={styles.gallery}>
-              {images.map((img) => (
-                <Pressable
-                  key={img.id}
-                  style={styles.imageWrapper}
-                  onPress={() => openImage(img.path)}
-                >
-                  <Image source={{ uri: img.path }} style={styles.thumbnail} />
-                  <Pressable
-                    onPress={() => handleDeleteAttachment(img.id, img.path)}
-                    style={styles.deleteFileBtn}
-                  >
-                    <Ionicons name="close-circle" size={20} color="#EF4444" />
-                  </Pressable>
-                </Pressable>
-              ))}
-            </View>
-          )}
-          {/* Lista de PDFs */}
-          <View style={{ gap: 8, marginTop: 10 }}>
-            {pdfs.map((pdf) => (
-              <View key={pdf.id} style={styles.pdfItem}>
-                <Ionicons name="document-text" size={24} color="#EF4444" />
-                <Text style={styles.pdfName} numberOfLines={1}>
-                  {pdf.path.split("/").pop()}
-                </Text>
-                <Pressable
-                  onPress={() => handleDeleteAttachment(pdf.id, pdf.path)}
-                >
-                  <Ionicons name="trash-outline" size={20} color="#6B7280" />
-                </Pressable>
-              </View>
+
+          <View style={{ marginTop: 15 }}>
+            {schedules.map((item: any) => (
+              <ScheduleItem
+                key={item.id}
+                item={item}
+                onToggle={async (id: any, val: any) => {
+                  await dbUpdateScheduleStatus(db, id, val);
+                  loadSchedules();
+                }}
+                onDelete={async (id: any) => {
+                  await dbDeleteSchedule(db, id);
+                  loadSchedules();
+                }}
+              />
             ))}
           </View>
-          <View style={{ height: 60 }} />
+          <View style={{ height: 20 }} />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* MODAL BOTTOM SHEET PARA NOVO AGENDAMENTO */}
+      <Modal
+        visible={isScheduleModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={closeScheduleModal}
+      >
+        <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "padding"}
+            keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+            style={styles.bottomSheetContainer}
+          >
+            <Pressable style={{ flex: 1 }} onPress={closeScheduleModal} />
+
+            <View style={styles.bottomSheetContainer}>
+              <ScrollView
+                bounces={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{ paddingBottom: 20 }}
+              >
+                <Text style={[styles.sectionTitle, { marginBottom: 20 }]}>
+                  Novo Agendamento
+                </Text>
+
+                <Text style={styles.miniLabel}>Tipo de Visita</Text>
+                <View style={styles.typeSelector}>
+                  <Pressable
+                    style={[
+                      styles.typeBtn,
+                      newSchedule.type === "measurement" &&
+                        styles.typeBtnActive,
+                    ]}
+                    onPress={() =>
+                      setNewSchedule({ ...newSchedule, type: "measurement" })
+                    }
+                  >
+                    <Ionicons
+                      name="calculator"
+                      size={16}
+                      color={
+                        newSchedule.type === "measurement" ? "#FFF" : "#6B7280"
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.typeBtnText,
+                        newSchedule.type === "measurement" && { color: "#FFF" },
+                      ]}
+                    >
+                      Medição
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={[
+                      styles.typeBtn,
+                      newSchedule.type === "assembly" && styles.typeBtnActive,
+                    ]}
+                    onPress={() =>
+                      setNewSchedule({ ...newSchedule, type: "assembly" })
+                    }
+                  >
+                    <Ionicons
+                      name="hammer"
+                      size={16}
+                      color={
+                        newSchedule.type === "assembly" ? "#FFF" : "#6B7280"
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.typeBtnText,
+                        newSchedule.type === "assembly" && { color: "#FFF" },
+                      ]}
+                    >
+                      Montagem
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Text style={styles.miniLabel}>Data e Horário</Text>
+                <Pressable
+                  style={styles.input}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setShowDateStep(true);
+                  }}
+                >
+                  <View style={styles.dateRowInternal}>
+                    <Text
+                      style={
+                        newSchedule.date
+                          ? { color: Colors.text }
+                          : { color: "#9CA3AF" }
+                      }
+                    >
+                      {newSchedule.date || "Selecionar dia e hora..."}
+                    </Text>
+                    <Ionicons
+                      name="time-outline"
+                      size={20}
+                      color={Colors.primary}
+                    />
+                  </View>
+                </Pressable>
+
+                <Text style={styles.miniLabel}>Observações (Opcional)</Text>
+                <TextInput
+                  style={[styles.input, { height: 80 }]}
+                  placeholder="Ex: Levar amostras de MDF texturizado"
+                  multiline
+                  value={newSchedule.notes}
+                  onChangeText={(t) =>
+                    setNewSchedule({ ...newSchedule, notes: t })
+                  }
+                />
+
+                <View style={styles.row}>
+                  <Pressable
+                    style={[styles.saveButton, { flex: 1 }]}
+                    onPress={async () => {
+                      Keyboard.dismiss();
+                      await handleCreateSchedule();
+                    }}
+                  >
+                    <Text style={styles.saveButtonText}>Confirmar Visita</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.cancelLink}
+                    onPress={closeScheduleModal}
+                  >
+                    <Text style={styles.cancelLinkText}>Cancelar</Text>
+                  </Pressable>
+                </View>
+              </ScrollView>
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+        {/* Pickers Nativos continuam aqui */}
+        {showDateStep && (
+          <DateTimePicker
+            value={tempDate}
+            mode="date"
+            display="calendar"
+            onChange={onScheduleDateChange}
+          />
+        )}
+        {showTimeStep && (
+          <DateTimePicker
+            value={tempDate}
+            mode="time"
+            is24Hour={true}
+            display="clock"
+            onChange={onScheduleTimeChange}
+          />
+        )}
+      </Modal>
       <Modal
         visible={isImageModalVisible}
         transparent={true}
@@ -582,56 +803,65 @@ const EditProjectPage = () => {
         onRequestClose={() => setImageModalVisible(false)}
       >
         <View style={styles.viewerOverlay}>
-          {/* Botão para Fechar */}
-          <Pressable
-            style={styles.viewerCloseBtn}
-            onPress={() => setImageModalVisible(false)}
-          >
-            <Ionicons name="close" size={30} color="#FFF" />
-          </Pressable>
+          {/* Header com contador e botão fechar */}
+          <View style={styles.viewerHeader}>
+            <Text style={styles.viewerCounter}>
+              {viewerIndex + 1} / {images.length}
+            </Text>
+            <Pressable
+              onPress={() => setImageModalVisible(false)}
+              style={styles.viewerCloseBtn}
+            >
+              <Ionicons name="close" size={30} color="#FFF" />
+            </Pressable>
+          </View>
 
-          {selectedImage && (
-            <View style={styles.viewerContent}>
-              <Image
-                source={{ uri: selectedImage }}
-                style={styles.fullImage}
-                resizeMode="contain"
-              />
+          <FlatList
+            data={images}
+            horizontal
+            pagingEnabled // Faz o "snap" automático entre imagens
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={viewerIndex}
+            getItemLayout={(_, index) => ({
+              length: SCREEN_WIDTH,
+              offset: SCREEN_WIDTH * index,
+              index,
+            })}
+            onMomentumScrollEnd={(e) => {
+              const nextIndex = Math.round(
+                e.nativeEvent.contentOffset.x / SCREEN_WIDTH,
+              );
+              setViewerIndex(nextIndex);
+            }}
+            keyExtractor={(item) => item.id.toString()}
+            renderItem={({ item }) => (
+              <View
+                style={{
+                  width: SCREEN_WIDTH,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <Image
+                  source={{ uri: item.path }}
+                  style={styles.fullImage}
+                  resizeMode="contain"
+                />
+              </View>
+            )}
+          />
 
-              {/* Nome do arquivo no rodapé do viewer */}
-              <Text style={styles.viewerFilename}>
-                {selectedImage.split("/").pop()}
-              </Text>
-            </View>
-          )}
-
-          {/* Botão de Ação Rápida no Viewer */}
+          {/* Footer com compartilhamento e nome do arquivo */}
           <View style={styles.viewerFooter}>
+            <Text style={styles.viewerFilename} numberOfLines={1}>
+              {images[viewerIndex]?.path.split("/").pop()}
+            </Text>
             <Pressable
               style={styles.viewerActionBtn}
-              onPress={async () => {
-                if (selectedImage) {
-                  // Verifica se o compartilhamento está disponível no dispositivo
-                  const isAvailable = await Sharing.isAvailableAsync();
-
-                  if (isAvailable) {
-                    await Sharing.shareAsync(selectedImage, {
-                      mimeType: selectedImage.endsWith(".pdf")
-                        ? "application/pdf"
-                        : "image/jpeg",
-                      dialogTitle: "Compartilhar anexo do projeto",
-                    });
-                  } else {
-                    Toast.show({
-                      text1: "Compartilhamento não disponível",
-                      type: "error",
-                    });
-                  }
-                }
-              }}
+              onPress={() => Sharing.shareAsync(images[viewerIndex].path)}
             >
               <Ionicons name="share-social-outline" size={24} color="#FFF" />
-              <Text style={styles.viewerActionText}>Enviar Arquivo</Text>
+              <Text style={styles.viewerActionText}>Enviar Foto</Text>
             </Pressable>
           </View>
         </View>
@@ -723,14 +953,7 @@ const styles = StyleSheet.create({
   placeholderText: {
     color: "#9CA3AF",
   },
-  miniLabel: {
-    ...Typography.regular,
 
-    color: Colors.text,
-    opacity: 0.6,
-    marginBottom: 4,
-    marginLeft: 4,
-  },
   simpleFormContainer: {
     marginBottom: 10,
   },
@@ -761,101 +984,121 @@ const styles = StyleSheet.create({
     color: "#FFF",
     fontSize: 16,
   },
-  attachBtnIcon: {
-    padding: 8,
-    backgroundColor: "#F3F4F6",
-    borderRadius: 8,
-  },
-  gallery: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginTop: 15,
-  },
-  imageWrapper: {
-    width: "30%",
-    aspectRatio: 1,
-    borderRadius: 8,
-    overflow: "hidden",
-    position: "relative",
-    backgroundColor: "#F3F4F6",
-  },
-  thumbnail: {
-    width: "100%",
-    height: "100%",
-  },
-  deleteFileBtn: {
-    position: "absolute",
-    top: 2,
-    right: 2,
-    backgroundColor: "rgba(255,255,255,0.8)",
-    borderRadius: 10,
-  },
-  pdfItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFF",
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    gap: 10,
-  },
-  pdfName: {
-    ...Typography.regular,
-    fontSize: 14,
-    color: Colors.text,
-    flex: 1,
-  },
-  viewerOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.95)", // Fundo bem escuro para destacar a foto
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  viewerCloseBtn: {
-    position: "absolute",
-    top: 50,
-    right: 20,
-    zIndex: 10,
-    padding: 10,
-  },
   viewerContent: {
     width: "100%",
     height: "70%",
     justifyContent: "center",
     alignItems: "center",
   },
-  fullImage: {
-    width: "100%",
-    height: "100%",
+  viewerOverlay: {
+    flex: 1,
+    backgroundColor: "#000",
   },
-  viewerFilename: {
-    ...Typography.regular,
-    color: "#9CA3AF",
-    fontSize: 12,
-    marginTop: 20,
+  viewerHeader: {
+    position: "absolute",
+    top: 50,
+    width: "100%",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    zIndex: 20,
+    alignItems: "center",
+  },
+  viewerCounter: {
+    ...Typography.semibold,
+    color: "#FFF",
+    fontSize: 16,
+  },
+  viewerCloseBtn: {
+    padding: 5,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    borderRadius: 20,
+  },
+  fullImage: {
+    width: SCREEN_WIDTH,
+    height: "80%",
   },
   viewerFooter: {
     position: "absolute",
-    bottom: 50,
+    bottom: 40,
     width: "100%",
     alignItems: "center",
+    paddingHorizontal: 20,
+  },
+  viewerFilename: {
+    color: "#9CA3AF",
+    fontSize: 12,
+    marginBottom: 15,
   },
   viewerActionBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(255,255,255,0.15)",
     paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 25,
     borderRadius: 30,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
+    borderColor: "rgba(255,255,255,0.3)",
   },
   viewerActionText: {
-    ...Typography.semibold,
     color: "#FFF",
-    fontSize: 14,
+    fontWeight: "600",
+  },
+  bottomSheetContainer: {
+    backgroundColor: "#FFF",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 10,
+    width: "100%",
+    maxHeight: Dimensions.get("window").height * 0.8,
+  },
+  typeBtnActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  miniLabel: {
+    ...Typography.semibold,
+    fontSize: 12,
+    color: Colors.primary,
+    marginBottom: 6,
+    textTransform: "uppercase",
+    opacity: 0.7,
+  },
+  typeSelector: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 20,
+  },
+  typeBtn: {
+    flex: 1,
+    flexDirection: "row",
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  typeBtnText: { ...Typography.regular, color: "#6B7280" },
+  dateRowInternal: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  cancelLink: {
+    padding: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelLinkText: {
+    ...Typography.regular,
+    color: "#EF4444",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
   },
 });

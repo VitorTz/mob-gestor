@@ -1,6 +1,6 @@
 import { ClientDTO, ClientResponseDTO } from '@/dtos/ClientDTO';
-import { ProjectDTOCreate, ProjectDTOUpdate, ProjectItemDTO, ProjectItemDTOCreate, ProjectResponseDTO } from '@/dtos/ProjectDTO';
-import { ScheduleDTO, ScheduleDTOCreate, ScheduleDTOUpdate, ScheduleResponseDTO } from '@/dtos/ScheduleDTO';
+import { ProjectDTOCreate, ProjectDTOUpdate, ProjectItemDTO, ProjectItemDTOCreate, ProjectResponseDTO, ProjectScheduleDTO } from '@/dtos/ProjectDTO';
+import { ScheduleDTO, ScheduleDTOUpdate } from '@/dtos/ScheduleDTO';
 import * as SQLite from 'expo-sqlite';
 
 
@@ -61,7 +61,7 @@ export async function dbMigrate(db: SQLite.SQLiteDatabase) {
         id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
         projectId INTEGER NOT NULL,
         type TEXT CHECK(type IN ('measurement', 'assembly')) NOT NULL,
-        scheduledAt DATETIME NOT NULL, -- Date and time of the appointment
+        scheduledAt DATETIME NOT NULL, -- Date and time of the appointment        
         notes TEXT,
         completed INTEGER DEFAULT 0, -- 0 for pending, 1 for done
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -507,24 +507,6 @@ export async function dbUpdateProjectItem(db: SQLite.SQLiteDatabase, item: Proje
 }
 
 
-// SELECT: Lista todos os agendamentos com nomes de projeto e cliente (Para a Agenda Geral)
-export async function dbGetSchedules(db: SQLite.SQLiteDatabase): Promise<ScheduleResponseDTO[]> {
-    return await db.getAllAsync<ScheduleResponseDTO>(
-        `SELECT 
-            s.*, 
-            p.title as project_title, 
-            c.name as clientName
-         FROM 
-            project_schedules s
-         JOIN 
-            projects p ON s.projectId = p.id
-         JOIN 
-            clients c ON p.clientId = c.id
-         ORDER BY 
-            s.scheduledAt ASC`
-    );
-}
-
 // SELECT: Lista agendamentos de um projeto específico
 export async function dbGetSchedulesByProject(db: SQLite.SQLiteDatabase, projectId: number): Promise<ScheduleDTO[]> {
     return await db.getAllAsync<ScheduleDTO>(
@@ -542,26 +524,6 @@ export async function dbGetSchedulesByProject(db: SQLite.SQLiteDatabase, project
     );
 }
 
-// INSERT: Criar novo agendamento
-export async function dbCreateSchedule(db: SQLite.SQLiteDatabase, schedule: ScheduleDTOCreate): Promise<ScheduleDTO> {
-    const result = await db.getFirstAsync<ScheduleDTO>(
-        `
-        INSERT INTO project_schedules (
-            projectId, 
-            type, 
-            scheduledAt, 
-            notes
-        )
-        VALUES 
-            (?, ?, ?, ?)
-        RETURNING 
-            *;
-        `,
-        [schedule.projectId, schedule.type, schedule.scheduledAt, schedule.notes || '']
-    );
-    if (!result) throw new Error("Falha ao criar agendamento");
-    return result;
-}
 
 // UPDATE: Atualizar data, notas ou status de conclusão
 export async function dbUpdateSchedule(db: SQLite.SQLiteDatabase, schedule: ScheduleDTOUpdate) {
@@ -584,11 +546,6 @@ export async function dbUpdateSchedule(db: SQLite.SQLiteDatabase, schedule: Sche
             schedule.id
     ]
     )    
-}
-
-// DELETE: Remover agendamento
-export async function dbDeleteSchedule(db: SQLite.SQLiteDatabase, id: number) {
-    await db.runAsync("DELETE FROM project_schedules WHERE id = ?;", [id]);
 }
 
 
@@ -618,15 +575,118 @@ export async function dbUpdateAttachmentPath(db: SQLite.SQLiteDatabase, id: numb
   );
 }
 
+
 export async function dbGetDashboardStats(db: SQLite.SQLiteDatabase) {
-  const query = `
+  const statsQuery = `
     SELECT 
       COUNT(*) as totalProjects,
-      SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
-      SUM(CASE WHEN status = 'in_production' THEN 1 ELSE 0 END) as production,
-      SUM(totalValue) as totalReceivable,
-      SUM(CASE WHEN deadline < date('now') AND status != 'completed' THEN 1 ELSE 0 END) as overdue
+      SUM(CASE WHEN status NOT IN ('budget', 'completed') THEN 1 ELSE 0 END) as inProgressCount,
+      SUM(CASE WHEN status NOT IN ('budget', 'completed') THEN ((totalValue / (1 + profitMargin/100)) - laborValue) ELSE 0 END) as totalBaseCosts,
+      SUM(CASE WHEN status NOT IN ('budget', 'completed') THEN (totalValue - ((totalValue / (1 + profitMargin/100)) - laborValue)) ELSE 0 END) as netEarnings,
+      SUM(CASE WHEN status = 'budget' THEN 1 ELSE 0 END) as countBudget,
+      SUM(CASE WHEN status NOT IN ('budget', 'completed') THEN 1 ELSE 0 END) as countActive,
+      SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as countCompleted
     FROM projects
   `;
-  return await db.getFirstAsync<any>(query);
+
+  // Agora buscando o nome do cliente via JOIN
+  const deadlinesQuery = `
+    SELECT 
+        p.title, 
+        p.deadline, 
+        p.status, 
+        c.name as clientName
+    FROM 
+        projects p
+    LEFT JOIN 
+        clients c ON p.clientId = c.id
+    WHERE 
+        p.status != 'completed'         
+    ORDER BY
+        (CASE WHEN p.deadline IS NULL OR p.deadline = '' THEN 1 ELSE 0 END) ASC,
+        substr(p.deadline, 7, 4) || substr(p.deadline, 4, 2) || substr(p.deadline, 1, 2) ASC 
+    LIMIT 3;
+  `;
+
+  const stats = await db.getFirstAsync<any>(statsQuery);
+  const deadlines = await db.getAllAsync<any>(deadlinesQuery);
+
+  return { ...stats, upcomingDeadlines: deadlines };
+}
+
+
+export async function dbSearchProjects(db: SQLite.SQLiteDatabase, searchTerm: string): Promise<ProjectResponseDTO[]> {
+  const query = `
+    SELECT 
+      p.*, 
+      c.name as clientName 
+    FROM 
+        projects p
+    LEFT JOIN 
+        clients c ON p.clientId = c.id
+    WHERE 
+        p.title LIKE ? OR c.name LIKE ?
+    ORDER BY 
+        p.id DESC
+  `;
+  const wildcard = `%${searchTerm}%`;
+  return await db.getAllAsync<ProjectResponseDTO>(query, [wildcard, wildcard]);
+}
+
+export async function dbGetSchedules(db: SQLite.SQLiteDatabase, projectId: number) {
+  const query = `
+    SELECT 
+        * 
+    FROM 
+        project_schedules 
+    WHERE 
+        projectId = ? 
+    ORDER BY 
+        completed ASC, 
+        scheduledAt ASC
+  `;
+  return await db.getAllAsync<any>(query, [projectId]);
+}
+
+export async function dbGetAllSchedules(db: SQLite.SQLiteDatabase): Promise<ProjectScheduleDTO[]> {
+  const query = `
+    SELECT 
+        ps.*,
+        c.name as clientName,
+        p.title as projectTitle
+    FROM 
+        project_schedules ps
+    JOIN
+        projects p ON p.id = ps.projectId
+    JOIN
+        clients c ON c.id = p.clientId
+    ORDER BY 
+        ps.completed ASC, 
+        substr(ps.scheduledAt,1,10) ASC, -- Ordena por data
+        substr(ps.scheduledAt,12,5) ASC  -- Depois por hora
+  `;
+  return await db.getAllAsync<ProjectScheduleDTO>(query);
+}
+
+
+export async function dbCreateSchedule(db: SQLite.SQLiteDatabase, data: any) {
+  const query = `
+    INSERT INTO project_schedules (
+        projectId, 
+        type, 
+        scheduledAt, 
+        notes
+    )
+    VALUES 
+        (?, ?, ?, ?)
+  `;
+  await db.runAsync(query, [data.projectId, data.type.trim(), data.scheduledAt, data.notes.trim()]);
+}
+
+export async function dbUpdateScheduleStatus(db: SQLite.SQLiteDatabase, id: number, completed: number) {
+  await db.runAsync('UPDATE project_schedules SET completed = ? WHERE id = ?', [completed, id]);
+}
+
+export async function dbDeleteSchedule(db: SQLite.SQLiteDatabase, id: number) {
+  await db.runAsync('DELETE FROM project_schedules WHERE id = ?', [id]);
 }
