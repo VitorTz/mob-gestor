@@ -26,11 +26,8 @@ const HomePageItem = ({
         style={({ pressed }) => [styles.container, pressed && styles.pressed]}
         onPress={() => router.push(pageName as any)}
       >
-        {/* Left accent border to give a "premium" craft feel */}
-        {/* <View style={styles.accentBar} /> */}
-
         <View style={styles.iconWrapper}>
-          <Ionicons name={iconName as any} size={26} color={Colors.primary} />
+          <Ionicons name={iconName as any} size={32} color={Colors.primary} />
         </View>
 
         <View style={styles.textContainer}>
@@ -53,38 +50,25 @@ export default HomePageItem;
 
 const styles = StyleSheet.create({
   wrapper: {
-    // Subtle lift from the background
     backgroundColor: Colors.backgroundColor,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: "#E5E7EB", // Very light grey border
+    borderColor: "#E5E7EB",
   },
   container: {
     width: "100%",
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     overflow: "hidden",
   },
   pressed: {
-    borderRadius: 32,
-    backgroundColor: "#F3F4F6", // Slight grey on press
-  },
-  accentBar: {
-    position: "absolute",
-    left: 0,
-    top: "0%",
-    bottom: "0%",
-    width: 4,
-    backgroundColor: Colors.primary,
-    borderTopRightRadius: 32,
-    borderBottomRightRadius: 32,
+    backgroundColor: "#F3F4F6",
   },
   iconWrapper: {
     width: 48,
     height: 48,
-    borderRadius: 12,
     backgroundColor: "#F9FAFB",
     alignItems: "center",
     justifyContent: "center",
@@ -95,14 +79,14 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   titleText: {
-    ...Typography.semibold, // Assumes a weight of 600
-    fontSize: 18,
+    ...Typography.semibold,
+    fontSize: 20,
     color: Colors.text,
     marginBottom: 2,
   },
   descrText: {
-    ...Typography.light,
-
+    ...Typography.regular,
+    fontSize: 18,
     color: Colors.text,
     opacity: 0.6,
   },

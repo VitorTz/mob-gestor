@@ -3,6 +3,7 @@ import HomePageFooter from "@/components/HomePageFooter";
 import HomePageItem from "@/components/HomePageItem";
 import Logo from "@/components/Logo";
 import PageActivityIndicator from "@/components/PageActivityIndicator";
+import { DashboardStatsDTO } from "@/dtos/DashboardDTO";
 import { dbGetDashboardStats } from "@/lib/database";
 import { AppStyle } from "@/styles/AppStyle";
 import {
@@ -27,7 +28,7 @@ const DATA = [
   {
     title: "Projetos",
     descr: "Gerenciamento de móveis em produção, prazos e status de montagem.",
-    iconName: "file-tray-stacked-outline",
+    iconName: "construct-outline",
     pageName: "/ProjectsPage",
   },
   {
@@ -40,7 +41,7 @@ const DATA = [
     title: "Financeiro",
     descr: "Controle de pagamentos, entradas e orçamentos pendentes.",
     iconName: "wallet-outline",
-    pageName: "/finance",
+    pageName: "/FinancePage",
   },
   {
     title: "Materiais",
@@ -63,7 +64,19 @@ const App = () => {
     LeagueSpartan_600SemiBold,
   });
   const db = useSQLiteContext();
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<DashboardStatsDTO>({
+    countAssembly: 0,
+    countBudget: 0,
+    countFinished: 0,
+    countMeasurement: 0,
+    countProduction: 0,
+    countCancelled: 0,
+    inProgressCount: 0,
+    netEarnings: 0,
+    totalBaseCosts: 0,
+    totalProjects: 0,
+    upcomingDeadlines: [],
+  });
 
   useFocusEffect(
     useCallback(() => {
@@ -97,7 +110,7 @@ const App = () => {
   return (
     <SafeAreaView style={AppStyle.safeArea}>
       <Logo size="md" />
-      <View style={{ height: 10 }} />
+      <View style={{ height: 12 }} />
       <FlatList
         data={DATA}
         keyExtractor={(item) => item.title}

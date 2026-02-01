@@ -471,3 +471,38 @@ export async function handleOpenPdf(path: string) {
       });
     }
   };
+
+
+export function applyPhoneMask(value: string) {
+    // Remove tudo que não é dígito
+    const numbers = value.replace(/\D/g, "");
+
+    // Limita a 11 dígitos (DDD + 9 + 8 dígitos)
+    const charArray = numbers.substring(0, 11).split("");
+    let formatted = "";
+
+    if (charArray.length > 0) {
+      formatted += `(${charArray.slice(0, 2).join("")}`;
+    }
+    if (charArray.length > 2) {
+      formatted += `) ${charArray.slice(2, 7).join("")}`;
+    }
+    if (charArray.length > 7) {
+      formatted += `-${charArray.slice(7).join("")}`;
+    } else if (charArray.length > 2) {
+      // Se ainda não chegou no hífen do celular, mas já tem números após o DDD
+      // formatted já tem o ") "
+    }
+
+    return formatted;
+  };
+
+
+export function applyCpfMask(value: string) {
+    const numbers = value.replace(/\D/g, "");
+    return numbers
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d{1,2})/, "$1-$2")
+      .replace(/(-\d{2})\d+?$/, "$1");
+  };

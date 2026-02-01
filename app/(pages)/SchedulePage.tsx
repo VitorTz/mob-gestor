@@ -1,12 +1,13 @@
 import ConfirmModal from "@/components/ConfirmModal";
 import PageActivityIndicator from "@/components/PageActivityIndicator";
+import PageHeader from "@/components/PageHeader";
 import { Colors } from "@/constants/Colors";
 import { Typography } from "@/constants/typography";
 import { ProjectScheduleDTO } from "@/dtos/ProjectDTO";
 import {
   dbDeleteSchedule,
   dbGetAllSchedules,
-  dbUpdateScheduleStatus
+  dbUpdateScheduleStatus,
 } from "@/lib/database";
 import { AppStyle } from "@/styles/AppStyle";
 import { Ionicons } from "@expo/vector-icons";
@@ -185,10 +186,7 @@ const SchedulePage = () => {
 
   return (
     <SafeAreaView style={AppStyle.safeArea}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Minha Agenda</Text>
-        <Text style={styles.headerSub}>Compromissos técnicos e obras</Text>
-      </View>
+      <PageHeader title="Agenda" iconName="calendar-outline" />
 
       <FlatList
         data={schedules}

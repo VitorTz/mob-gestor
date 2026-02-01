@@ -8,15 +8,10 @@ import ClientItem from "./ClientItem";
 
 interface ClientItemListProps {
   clients: ClientResponseDTO[];
-  onEditItem: (item: ClientResponseDTO) => any;
   onDeleteItem: (itemId: number) => any;
 }
 
-const ClientItemList = ({
-  clients,
-  onEditItem,
-  onDeleteItem,
-}: ClientItemListProps) => {
+const ClientItemList = ({ clients, onDeleteItem }: ClientItemListProps) => {
   return (
     <FlatList
       data={clients}
@@ -34,7 +29,7 @@ const ClientItemList = ({
         </View>
       }
       renderItem={({ item }) => (
-        <ClientItem item={item} onEdit={onEditItem} onDelete={onDeleteItem} />
+        <ClientItem item={item} onDelete={onDeleteItem} />
       )}
       contentContainerStyle={{ paddingBottom: 100 }}
     />

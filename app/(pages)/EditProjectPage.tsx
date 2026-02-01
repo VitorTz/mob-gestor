@@ -37,7 +37,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import * as Sharing from "expo-sharing"; // Importe no topo do arquivo
+import * as Sharing from "expo-sharing";
 import { useSQLiteContext } from "expo-sqlite";
 import React, { useEffect, useState } from "react";
 import {
@@ -107,9 +107,8 @@ const EditProjectPage = () => {
   };
 
   const closeScheduleModal = () => {
-    Keyboard.dismiss(); // 1. Tira o foco de qualquer input
+    Keyboard.dismiss();
     setTimeout(() => {
-      // 2. Dá um tempo minúsculo para o teclado iniciar o fechamento
       setScheduleModalVisible(false);
     }, 50);
   };
@@ -613,7 +612,7 @@ const EditProjectPage = () => {
               style={styles.addBtnSmall}
               onPress={() => setScheduleModalVisible(true)}
             >
-              <Ionicons name="calendar" size={20} color="#FFF" />
+              <Ionicons name="add" size={24} color="#FFF" />
             </Pressable>
           </View>
 
@@ -747,7 +746,6 @@ const EditProjectPage = () => {
                 <Text style={styles.miniLabel}>Observações (Opcional)</Text>
                 <TextInput
                   style={[styles.input, { height: 80 }]}
-                  placeholder="Ex: Levar amostras de MDF texturizado"
                   multiline
                   value={newSchedule.notes}
                   onChangeText={(t) =>
@@ -819,7 +817,7 @@ const EditProjectPage = () => {
           <FlatList
             data={images}
             horizontal
-            pagingEnabled // Faz o "snap" automático entre imagens
+            pagingEnabled
             showsHorizontalScrollIndicator={false}
             initialScrollIndex={viewerIndex}
             getItemLayout={(_, index) => ({

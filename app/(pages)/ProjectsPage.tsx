@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import ProjectCard from "@/components/ProjectCard";
 import { Colors } from "@/constants/Colors";
 import { Typography } from "@/constants/typography";
@@ -9,12 +10,12 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import React, { useCallback, useState } from "react";
 import {
-    FlatList,
-    Pressable,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -50,6 +51,7 @@ const ProjectsPage = () => {
 
   return (
     <SafeAreaView style={AppStyle.safeArea}>
+      <PageHeader title="Projetos" iconName="construct-outline" />
       <View style={styles.container}>
         {/* HEADER DE BUSCA FIXO */}
         <View style={styles.searchHeader}>

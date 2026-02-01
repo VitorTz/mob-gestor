@@ -7,8 +7,8 @@ export const AppConstants = {
   // APP INFO
   // =========================================================
   APP: {
-    NAME: "Acerola",
-    VERSION: "v1.1.1",
+    NAME: "Mob Gestor",
+    VERSION: "v1.0.0",
     DEBUG: { ENABLED: false },
     KEYBOARD_VIEW_BEHAVIOR: Platform.OS === 'ios' ? 'padding' : 'height'
   },
@@ -25,7 +25,7 @@ export const AppConstants = {
       WIDTH: wp(100),
       HEIGHT: hp(100),
       PADDING_HORIZONTAL: wp(4),
-      PADDING_VERTICAL: hp(2),
+      PADDING_VERTICAL: hp(1.5),
       VALID_WIDTH: wp(92)
     },
     ICON: { SIZE: wp(5) },

@@ -10,12 +10,18 @@ import ConfirmModal from "./ConfirmModal";
 
 interface ClientItemProps {
   item: ClientResponseDTO;
-  onEdit: (item: ClientResponseDTO) => void;
   onDelete: (id: number) => void;
 }
 
-const ClientItem = ({ item, onEdit, onDelete }: ClientItemProps) => {
+const ClientItem = ({ item, onDelete }: ClientItemProps) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
+
+  const onEdit = () => {
+    router.push({
+      pathname: "/(pages)/AddClientPage",
+      params: { isEditing: 1, clientId: item.id },
+    });
+  };
 
   const handleDelete = () => {
     setIsModalVisible(false);
@@ -47,7 +53,7 @@ const ClientItem = ({ item, onEdit, onDelete }: ClientItemProps) => {
 
       <View style={styles.actionContainer}>
         <Pressable
-          onPress={() => onEdit(item)}
+          onPress={() => onEdit()}
           style={({ pressed }) => [
             styles.actionButton,
             pressed && styles.pressed,

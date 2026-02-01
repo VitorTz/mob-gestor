@@ -59,9 +59,8 @@ const styles = StyleSheet.create({
   iconBox: {
     backgroundColor: Colors.primary,
     padding: 8,
-    borderRadius: 32,
+    borderRadius: 12,
     marginRight: 10,
-    // Simple shadow for the icon
     elevation: 2,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
@@ -75,19 +74,22 @@ const styles = StyleSheet.create({
   },
   textWrapper: {
     flexDirection: "row",
+    alignItems: "baseline",
   },
   brandFirst: {
-    ...Typography.semibold, // Import your 600 weight font
+    ...Typography.semibold,
     fontSize: 22,
     color: Colors.text,
     letterSpacing: -0.5,
+    includeFontPadding: false,
   },
   brandSecond: {
-    ...Typography.light, // Import your 200/300 weight font
+    ...Typography.light,
     fontSize: 22,
     color: Colors.text,
     opacity: 0.7,
     marginLeft: 4,
+    includeFontPadding: false,
   },
   textSmall: {
     fontSize: 16,

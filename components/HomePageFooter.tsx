@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     ...Typography.regular,
-    fontSize: 12,
+    fontSize: 15,
     color: Colors.text,
   },
   githubButton: {
@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
   },
   githubUser: {
     ...Typography.semibold,
-    fontSize: 14,
+    fontSize: 15,
     color: Colors.primary,
     textDecorationLine: "underline",
   },

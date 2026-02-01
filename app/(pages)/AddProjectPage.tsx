@@ -189,11 +189,11 @@ const styles = StyleSheet.create({
   clientName: { ...Typography.semibold, color: Colors.text },
 
   label: {
-    ...Typography.semibold,
-
+    ...Typography.regular,
+    fontSize: 18,
     marginBottom: 8,
-    color: Colors.primary,
-    opacity: 0.8,
+    color: Colors.text,
+    opacity: 0.7,
   },
   input: {
     backgroundColor: "#FFF",

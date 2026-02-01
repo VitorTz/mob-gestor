@@ -1,4 +1,5 @@
 import { ClientDTO, ClientResponseDTO } from '@/dtos/ClientDTO';
+import { DashboardStatsDTO } from '@/dtos/DashboardDTO';
 import { ProjectDTOCreate, ProjectDTOUpdate, ProjectItemDTO, ProjectItemDTOCreate, ProjectResponseDTO, ProjectScheduleDTO } from '@/dtos/ProjectDTO';
 import { ScheduleDTO, ScheduleDTOUpdate } from '@/dtos/ScheduleDTO';
 import * as SQLite from 'expo-sqlite';
@@ -35,7 +36,9 @@ export async function dbMigrate(db: SQLite.SQLiteDatabase) {
         nickname TEXT,
         phone TEXT,
         email TEXT,
-        address TEXT, -- Essential for furniture delivery/assembly
+        cpf TEXT,
+        observation TEXT,
+        address TEXT,
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updatedAt TIMESTAMP
     );
@@ -201,17 +204,21 @@ export async function dbCreateClient(db: SQLite.SQLiteDatabase, client: ClientDT
             nickname, 
             phone, 
             email, 
-            address
+            address,
+            observation,
+            cpf
         ) 
         VALUES 
-            (?, ?, ?, ?, ?);
+            (?, ?, ?, ?, ?, ?, ?);
     `,
     [
         client.name.trim(), 
         (client.nickname || '').trim(),
         (client.phone || '').trim(),
         (client.email || '').trim(),
-        (client.address || '').trim()
+        (client.address || '').trim(),
+        (client.observation || '').trim(),
+        (client.cpf || '').trim()
     ]
   );
   
@@ -246,7 +253,9 @@ export async function dbEditClient(db: SQLite.SQLiteDatabase, client: ClientDTO)
                     email = ?,
                     phone = ?,
                     address = ?,
-                    updated_at = ?
+                    updatedAt = ?,
+                    observation = ?,
+                    cpf = ?
                 WHERE
                     id = ?;
             `,
@@ -257,13 +266,15 @@ export async function dbEditClient(db: SQLite.SQLiteDatabase, client: ClientDTO)
                 (client.phone || '').trim(),
                 (client.address || '').trim(),
                 new Date().toISOString(),
+                (client.observation || '').trim(),
+                (client.cpf || '').trim(),
                 client.id!
             ]
         );
         return result; 
     } catch (err) {
         console.error("Database Update Error:", err);
-        throw err; // Re-throw so the UI can catch it and show a Toast
+        throw err; 
     }
 }
 
@@ -576,20 +587,22 @@ export async function dbUpdateAttachmentPath(db: SQLite.SQLiteDatabase, id: numb
 }
 
 
-export async function dbGetDashboardStats(db: SQLite.SQLiteDatabase) {
+export async function dbGetDashboardStats(db: SQLite.SQLiteDatabase): Promise<DashboardStatsDTO> {
   const statsQuery = `
     SELECT 
       COUNT(*) as totalProjects,
-      SUM(CASE WHEN status NOT IN ('budget', 'completed') THEN 1 ELSE 0 END) as inProgressCount,
-      SUM(CASE WHEN status NOT IN ('budget', 'completed') THEN ((totalValue / (1 + profitMargin/100)) - laborValue) ELSE 0 END) as totalBaseCosts,
-      SUM(CASE WHEN status NOT IN ('budget', 'completed') THEN (totalValue - ((totalValue / (1 + profitMargin/100)) - laborValue)) ELSE 0 END) as netEarnings,
+      SUM(CASE WHEN status IN ('measurement', 'production', 'assembly') THEN 1 ELSE 0 END) as inProgressCount,
+      SUM(CASE WHEN status IN ('measurement', 'production', 'assembly') THEN ((totalValue / (1 + profitMargin/100)) - laborValue) ELSE 0 END) as totalBaseCosts,
+      SUM(CASE WHEN status IN ('measurement', 'production', 'assembly') THEN (totalValue - ((totalValue / (1 + profitMargin/100)) - laborValue)) ELSE 0 END) as netEarnings,
       SUM(CASE WHEN status = 'budget' THEN 1 ELSE 0 END) as countBudget,
-      SUM(CASE WHEN status NOT IN ('budget', 'completed') THEN 1 ELSE 0 END) as countActive,
-      SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as countCompleted
+      SUM(CASE WHEN status = 'measurement' THEN 1 ELSE 0 END) as countMeasurement,
+      SUM(CASE WHEN status = 'production' THEN 1 ELSE 0 END) as countProduction,
+      SUM(CASE WHEN status = 'assembly' THEN 1 ELSE 0 END) as countAssembly,
+      SUM(CASE WHEN status = 'finished' THEN 1 ELSE 0 END) as countFinished,
+      SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as countCancelled
     FROM projects
   `;
-
-  // Agora buscando o nome do cliente via JOIN
+  
   const deadlinesQuery = `
     SELECT 
         p.title, 
@@ -611,7 +624,17 @@ export async function dbGetDashboardStats(db: SQLite.SQLiteDatabase) {
   const stats = await db.getFirstAsync<any>(statsQuery);
   const deadlines = await db.getAllAsync<any>(deadlinesQuery);
 
-  return { ...stats, upcomingDeadlines: deadlines };
+  return { 
+    ...stats, 
+    upcomingDeadlines: deadlines,
+    countBudget: stats.countBudget || 0,
+    countMeasurement: stats.countMeasurement || 0,
+    countProduction: stats.countProduction || 0,
+    countAssembly: stats.countAssembly || 0,
+    countFinished: stats.countFinished || 0,
+    countCancelled: stats.countCancelled || 0
+  };
+
 }
 
 

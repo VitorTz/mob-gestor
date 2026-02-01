@@ -7,6 +7,8 @@ export interface ClientDTO {
     phone?: string;
     email?: string;
     address?: string;
+    cpf?: string
+    observation?: string
 }
 
 
@@ -17,6 +19,8 @@ export interface ClientResponseDTO {
     phone?: string;
     email?: string;
     address?: string;
+    cpf?: string
+    observation?: string
     created_at: string;
     updated_at: string;
 }
