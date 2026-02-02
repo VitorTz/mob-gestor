@@ -44,16 +44,10 @@ const DATA = [
     pageName: "/FinancePage",
   },
   {
-    title: "Materiais",
-    descr: "Lista de compras e controle de insumos para a oficina.",
-    iconName: "cart-outline",
-    pageName: "/inventory",
-  },
-  {
     title: "Catálogo",
     descr: "Mostre cores de MDF e projetos finalizados para seus clientes.",
     iconName: "images-outline",
-    pageName: "/catalog",
+    pageName: "/CatalogPage",
   },
 ];
 

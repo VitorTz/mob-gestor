@@ -1,8 +1,9 @@
 import { Colors } from "@/constants/Colors";
 import { Typography } from "@/constants/typography";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 interface PageHeaderProps {
   title: string;
@@ -13,7 +14,13 @@ const PageHeader = ({ title, iconName }: PageHeaderProps) => {
   return (
     <View style={styles.container}>
       <Text style={Typography.semibold}>{title}</Text>
-      <Ionicons color={Colors.primary} name={iconName as any} size={32} />
+      <Pressable onPress={() => router.back()}>
+        <Ionicons
+          color={Colors.primary}
+          name="return-down-back-outline"
+          size={32}
+        />
+      </Pressable>
     </View>
   );
 };

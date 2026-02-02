@@ -80,3 +80,13 @@ export interface ProjectScheduleDTO {
   notes: string
   completed: number
 }
+
+
+export interface ProjectCatalogDTO {
+  id: number;
+  clientId: number;
+  title: string;    
+  status: string;
+  clientName: string;
+  thumbnailPath: string;
+}

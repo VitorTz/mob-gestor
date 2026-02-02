@@ -1,6 +1,6 @@
 import { ClientDTO, ClientResponseDTO } from '@/dtos/ClientDTO';
 import { DashboardStatsDTO } from '@/dtos/DashboardDTO';
-import { ProjectDTOCreate, ProjectDTOUpdate, ProjectItemDTO, ProjectItemDTOCreate, ProjectResponseDTO, ProjectScheduleDTO } from '@/dtos/ProjectDTO';
+import { ProjectCatalogDTO, ProjectDTOCreate, ProjectDTOUpdate, ProjectItemDTO, ProjectItemDTOCreate, ProjectResponseDTO, ProjectScheduleDTO } from '@/dtos/ProjectDTO';
 import { ScheduleDTO, ScheduleDTOUpdate } from '@/dtos/ScheduleDTO';
 import * as SQLite from 'expo-sqlite';
 
@@ -712,4 +712,43 @@ export async function dbUpdateScheduleStatus(db: SQLite.SQLiteDatabase, id: numb
 
 export async function dbDeleteSchedule(db: SQLite.SQLiteDatabase, id: number) {
   await db.runAsync('DELETE FROM project_schedules WHERE id = ?', [id]);
+}
+
+
+export async function dbListProjectsWithImages(db: SQLite.SQLiteDatabase): Promise<ProjectCatalogDTO[]> {
+  return await db.getAllAsync<ProjectCatalogDTO>(`
+    SELECT DISTINCT 
+        p.id,
+        p.clientId,
+        p.title,
+        p.status, 
+        c.name as clientName,
+        (SELECT path FROM attachments WHERE projectId = p.id AND type = 'image' LIMIT 1) as thumbnailPath
+    FROM 
+        projects p
+    INNER JOIN 
+        attachments a ON p.id = a.projectId
+    LEFT JOIN 
+        clients c ON p.clientId = c.id
+    WHERE 
+        a.type = 'image'
+    ORDER BY 
+        p.createdAt DESC
+  `);
+}
+
+
+export async function dbGetProjectImages(db: SQLite.SQLiteDatabase, projectId: number): Promise<string[]> {
+    const imgs = await db.getAllAsync<{path: string}>(`
+        SELECT
+            path
+        FROM
+            attachments
+        WHERE
+            projectId = ?
+            AND type = 'image'
+        `,
+        [projectId]
+    );
+    return imgs.map(i => i.path)
 }

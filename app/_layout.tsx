@@ -68,7 +68,7 @@ const RootLayout = () => {
   );
 
   return (
-    <SQLiteProvider databaseName="acerola.db" onInit={dbMigrate}>
+    <SQLiteProvider databaseName="mobgestor.db" onInit={dbMigrate}>
       <GestureHandlerRootView style={styles.container}>
         <Stack
           initialRouteName="index"
@@ -131,13 +131,13 @@ const styles = StyleSheet.create({
   },
   title: {
     ...Typography.semibold,
-    fontSize: 15,
+    fontSize: 16,
     color: Colors.text,
     lineHeight: 20,
   },
   description: {
     ...Typography.regular,
-    fontSize: 12,
+    fontSize: 14,
     color: Colors.text,
     opacity: 0.6,
     marginTop: 1,

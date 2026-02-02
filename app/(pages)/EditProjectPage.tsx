@@ -225,8 +225,6 @@ const EditProjectPage = () => {
     // 5. Copia o arquivo
     sourceFile.copy(destinationFile);
 
-    console.log(fileName);
-    console.log(destinationFile.uri);
     return destinationFile.uri;
   };
 
