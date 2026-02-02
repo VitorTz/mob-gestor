@@ -64,12 +64,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   pressed: {
+    borderRadius: 12,
     backgroundColor: "#F3F4F6",
   },
   iconWrapper: {
     width: 48,
     height: 48,
-    backgroundColor: "#F9FAFB",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 16,

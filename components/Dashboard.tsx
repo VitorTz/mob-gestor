@@ -1,8 +1,9 @@
 import { Colors } from "@/constants/Colors";
 import { Typography } from "@/constants/typography";
 import { DashboardStatsDTO, UpcomingDeadlineDTO } from "@/dtos/DashboardDTO";
+import { useDashboardStore } from "@/store/useDashboardStore";
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React from "react";
 import {
   LayoutAnimation,
   Pressable,
@@ -63,22 +64,20 @@ const UpcomingDeadlines = ({
 };
 
 const Dashboard = ({ stats }: DashboardProps) => {
-  const [showSensitiveData, setShowSensitiveData] = useState(true);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const { isExpanded, toggleExpanded, showSensitiveData, toggleSensitiveData } =
+    useDashboardStore();
 
-  // Dados do gráfico com todos os status (exceto cancelados para não poluir o visual principal)
   const pieData = [
-    { value: stats?.countBudget, color: "#94a3b8", text: "Orc." },
-    { value: stats?.countMeasurement, color: "#38bdf8", text: "Med." },
-    { value: stats?.countProduction, color: Colors.primary, text: "Prod." },
-    { value: stats?.countAssembly, color: "#f59e0b", text: "Mont." },
-    { value: stats?.countFinished, color: "#10b981", text: "Fim" },
+    { value: stats?.countBudget, color: "#6B7280", text: "Orc." },
+    { value: stats?.countMeasurement, color: "#3B82F6", text: "Med." },
+    { value: stats?.countProduction, color: "#F59E0B", text: "Prod." },
+    { value: stats?.countAssembly, color: "#8B5CF6", text: "Mont." },
+    { value: stats?.countFinished, color: "#10B981", text: "Fim" },
   ];
 
   const toggleExpand = () => {
-    // Cria a animação de transição suave
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setIsExpanded(!isExpanded);
+    toggleExpanded();
   };
 
   return (
@@ -119,23 +118,23 @@ const Dashboard = ({ stats }: DashboardProps) => {
               />
               <View style={styles.legendContainer}>
                 <LegendItem
-                  color="#94a3b8"
+                  color="#6B7280"
                   label={`Orçamentos (${stats.countBudget})`}
                 />
                 <LegendItem
-                  color="#38bdf8"
+                  color="#3B82F6"
                   label={`Em Medição (${stats.countMeasurement})`}
                 />
                 <LegendItem
-                  color={Colors.primary}
+                  color="#F59E0B"
                   label={`Em Produção (${stats.countProduction})`}
                 />
                 <LegendItem
-                  color="#f59e0b"
+                  color="#8B5CF6"
                   label={`Em Montagem (${stats.countAssembly})`}
                 />
                 <LegendItem
-                  color="#10b981"
+                  color="#10B981"
                   label={`Concluídos (${stats.countFinished})`}
                 />
                 {stats.countCancelled > 0 && (
@@ -165,7 +164,7 @@ const Dashboard = ({ stats }: DashboardProps) => {
                 </Text>
               </View>
               <Pressable
-                onPress={() => setShowSensitiveData(!showSensitiveData)}
+                onPress={toggleSensitiveData}
                 style={styles.visibilityBtn}
               >
                 <Ionicons
@@ -177,7 +176,9 @@ const Dashboard = ({ stats }: DashboardProps) => {
             </View>
 
             <View style={styles.valueContainer}>
-              <Text style={styles.valueLabel}>Lucro Estimado:</Text>
+              <Text style={styles.valueLabel}>
+                Lucro Total (Mão de Obra + Margem de Lucro):
+              </Text>
               <Text style={styles.profitValue}>
                 {showSensitiveData
                   ? Number(stats?.netEarnings || 0).toLocaleString("pt-BR", {
@@ -190,7 +191,7 @@ const Dashboard = ({ stats }: DashboardProps) => {
 
             <View style={styles.costBreakdown}>
               <Text style={styles.costText}>
-                Custos (Material + Fixo):
+                Custo Total (Material + Fixo):
                 <Text style={{ color: "#b91c1c", fontWeight: "bold" }}>
                   {" "}
                   {showSensitiveData
@@ -245,7 +246,7 @@ const styles = StyleSheet.create({
   },
   legendContainer: { gap: 8 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 8 },
-  legendColor: { width: 12, height: 12, borderRadius: 4 },
+  legendColor: { width: 12, height: 12, borderRadius: 12 },
   legendLabel: { ...Typography.regular, fontSize: 16, color: "#4B5563" },
 
   profitCard: {
@@ -330,7 +331,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     borderWidth: 1,
     borderColor: "#E5E7EB",
-    // Sombra leve para destacar que é clicável
     elevation: 2,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },

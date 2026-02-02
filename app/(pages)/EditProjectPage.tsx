@@ -176,9 +176,13 @@ const EditProjectPage = () => {
   }, [id]);
 
   useEffect(() => {
-    if (form) {
-      calculateBudget();
-    }
+    const delayDebounceFn = setTimeout(async () => {
+      if (form) {
+        calculateBudget();
+      }
+    }, 150);
+
+    return () => clearTimeout(delayDebounceFn);
   }, [form, itemsList]);
 
   const loadProject = async () => {
@@ -514,11 +518,7 @@ const EditProjectPage = () => {
             handleLaborChange={handleLaborChange}
             handleMarginChange={handleMarginChange}
           />
-          {/* BOTÃO DE COMPARTILHAR */}
-          <Pressable style={styles.shareBtn} onPress={handleShare}>
-            <Ionicons name="share-outline" size={20} color="#FFF" />
-            <Text style={styles.shareBtnText}>Compartilhar Orçamento</Text>
-          </Pressable>
+
           <View style={styles.divider} />
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>Materiais</Text>
@@ -574,6 +574,7 @@ const EditProjectPage = () => {
               </View>
             </View>
           </View>
+
           {/* Listagem de Itens Adicionados */}
           <View style={styles.itemsContainer}>
             {itemsList.map((item) => (
@@ -584,7 +585,14 @@ const EditProjectPage = () => {
               />
             ))}
           </View>
+
+          <Pressable style={styles.shareBtn} onPress={handleShare}>
+            <Ionicons name="share-outline" size={20} color="#FFF" />
+            <Text style={styles.shareBtnText}>Compartilhar Orçamento</Text>
+          </Pressable>
+
           <View style={styles.divider} />
+
           <Text style={styles.label}>Descrição do Projeto</Text>
           <TextInput
             style={[styles.input, { height: 120 }]}
